@@ -131,7 +131,7 @@ const kindOrder = { module: 0, lesson: 1, exam: 2 };
 tests.sort((a, b) => kindOrder[a.kind] - kindOrder[b.kind]);
 const content = { tests, questions };
 const version = createHash("sha256").update(JSON.stringify(content)).digest("hex").slice(0, 12);
-const output = new URL("../farma-web/bank.js", import.meta.url);
+const output = new URL("../docs/bank.js", import.meta.url);
 writeFileSync(output, "window.FARMA_BANK = " + JSON.stringify({ version, ...content }, null, 2) + ";\n", "utf8");
 console.log(tests.map(test => test.title + " — " + test.questions.length).join("\n"));
 
