@@ -1,5 +1,6 @@
 "use strict";
 
+const originalCount = Object.keys(window.FARMA_BANK?.questions ?? {}).length;
 const main = document.querySelector("#main");
 const bank = window.FARMA_BANK;
 const kinds = { lesson: "Занятие", module: "Модуль", exam: "Экзамен" };
@@ -154,11 +155,16 @@ function show(content, focus = true) {
   }
 }
 
-function panel() {
+function panel(test) {
   const page = node("div", "", { class: "narrow" });
   const card = node("section", "", { class: "surface" });
   const catalogHash = activeFilter === "all" ? "#catalog" : "#catalog/" + activeFilter;
-  return { page: add(page, link("К каталогу тестов", catalogHash, "back"), card), card };
+  const practice = test === groupTest;
+  const saved = test === savedTest;
+  const back = link(practice ? "К препаратам" : saved ? "В избранное" : "К каталогу тестов",
+    practice ? "#drugs" : saved ? "#favorites" : catalogHash, "back");
+  back.prepend(icon("arrow-left"));
+  return { page: add(page, back, card), card };
 }
 
 function catalog(focus = true) {
@@ -168,12 +174,12 @@ function catalog(focus = true) {
   const stats = add(node("div", "", { class: "intro-stats" }),
     node("span", moduleEntries.length + " " + plural(moduleEntries.length, ["модуль", "модуля", "модулей"])),
     node("span", lessons + " " + plural(lessons, ["занятие", "занятия", "занятий"])),
-    node("span", questions(Object.keys(bank.questions).length)));
+    node("span", questions(originalCount)));
   const detail = add(node("div", "", { class: "intro-copy" }),
     node("h1", "Практикум по фармакологии"),
     node("p", "Решайте тесты по темам и возвращайтесь к вопросам, в которых ошиблись."), stats);
   let resume;
-  for (const { test, title } of catalogEntries) {
+  for (const { test, title } of [...catalogEntries, ...practiceEntries]) {
     const draft = read(test, "draft");
     if (draft && (!resume || (draft.updatedAt ?? 0) > (resume.draft.updatedAt ?? 0))) resume = { test, title, draft };
   }
@@ -190,7 +196,7 @@ function catalog(focus = true) {
       node("p", `Проверяйте ответы по ходу теста. Проходной балл — ${passMark}%.`),
       link("Выбрать модуль", "#catalog/module", "btn"));
   }
-  add(hero, detail, summary);
+  add(hero, detail, pharmacyArt(), summary);
 
   const controls = node("div", "", { class: "filters", role: "group", "aria-label": "Тип теста" });
   const catalogTitle = node("h2", "Каталог тестов", { id: "catalog-title", tabindex: "-1" });
@@ -214,8 +220,9 @@ function catalog(focus = true) {
         node("h3", title), node("p", info.join(" · "), { class: "meta" }));
       const open = link(draft ? "Продолжить" : "Открыть", "#test/" + test.id, "btn");
       open.setAttribute("aria-label", open.textContent + " — " + title);
+      if (test.id === moduleId) add(titleBlock, drugLink());
       add(list, add(node("article", "", { class: "test-row" }),
-        node("span", kinds[test.kind], { class: "kind" }), titleBlock, open));
+        add(node("span", "", { class: "kind" }), icon(test.kind === "module" ? "layers" : "book-open"), kinds[test.kind]), titleBlock, open));
     }
     const count = list.childElementCount;
     found.textContent = searchQuery.trim() ? "Найдено: " + count : "";
@@ -252,10 +259,13 @@ function catalog(focus = true) {
     add(node("div", "", { class: "catalog-head" }), catalogTitle),
     add(node("div", "", { class: "catalog-toolbar" }), controls, searchField), found, list));
   show(page, focus);
-  if (focus && activeFilter !== "all") {
+  if (focus && catalogScroll?.filter === activeFilter) {
+    window.scrollTo(0, catalogScroll.y);
+  } else if (focus && activeFilter !== "all") {
     catalogTitle.focus({ preventScroll: true });
     catalogTitle.scrollIntoView({ block: "start" });
   }
+  catalogScroll = null;
 }
 
 function shuffled(items) {
@@ -286,8 +296,9 @@ function start(test, order, mixAnswers) {
 }
 
 function overview(test) {
-  const { page, card } = panel();
-  add(card, node("h1", test.title), node("p", kinds[test.kind] + " · " + questions(test.questions.length)));
+  const { page, card } = panel(test);
+  add(card, node("h1", test.title), node("p", test === groupTest ? "Модуль 3 · Классификация по учебной таблице" : (kinds[test.kind] ?? "Тренировка") + " · " + questions(test.questions.length)));
+  if (test.id === moduleId) add(card, drugLink());
   const hasMultiple = test.questions.some(id => bank.questions[id].correct.length > 1);
   add(card, node("p", hasMultiple
     ? "Если можно выбрать несколько ответов, отметьте подходящие и нажмите «Проверить ответ». Балл даётся за точный набор."
@@ -295,7 +306,10 @@ function overview(test) {
   add(card, node("p", "Проходной балл — " + passMark + "%.", { class: "tint-note" }));
   const draft = read(test, "draft");
   const result = read(test, "result");
-  if (draft) {
+  if (test === groupTest) page.insertBefore(drugNav("test"), card);
+  if (!draft && test === groupTest) {
+    groupSetup(card, result);
+  } else if (draft) {
     add(card, node("p", `Отвечено ${Object.keys(draft.answers).length} из ${draft.order.length}.`),
       add(node("div", "", { class: "actions" }),
         button("Продолжить попытку", () => quiz(test, draft)),
@@ -305,6 +319,9 @@ function overview(test) {
             overview(test);
           }
         }, true)));
+  } else if (!test.questions.length) {
+    add(card, node("p", "Добавьте вопросы в избранное с помощью закладки."));
+    if (result) add(card, button("Последний результат", () => results(test, result), true));
   } else {
     const length = node("select");
     if (test.sample > 0 && test.sample < test.questions.length) add(length, node("option", questions(test.sample), { value: test.sample }));
@@ -326,7 +343,7 @@ function overview(test) {
 }
 
 function quiz(test, draft, jumpOpen, direction = "forward", notice = "") {
-  const { page, card } = panel();
+  const { page, card } = panel(test);
   page.classList.add("quiz-page");
   card.classList.add("quiz-surface");
   card.dataset.direction = direction;
@@ -339,7 +356,8 @@ function quiz(test, draft, jumpOpen, direction = "forward", notice = "") {
   const progress = node("progress", "", { max: total, value: Object.keys(draft.answers).length, "aria-label": "Отвечено вопросов" });
   const progressCopy = add(node("div", "", { class: "progress-copy" }),
     node("span", `Вопрос ${draft.index + 1} из ${total}`), count);
-  add(card, node("p", test.title, { class: "quiz-title" }), progressCopy, progress);
+  add(card, add(node("div", "", { class: "line" }), node("p", test.title, { class: "quiz-title" }),
+    bookmark(currentId)), progressCopy, progress);
 
   const fieldset = node("fieldset");
   const multi = question.correct.length > 1;
@@ -475,7 +493,7 @@ function isCorrect(question, values = []) {
 }
 
 function results(test, result) {
-  const { page, card } = panel();
+  const { page, card } = panel(test);
   const wrong = result.order.filter(id => !isCorrect(bank.questions[id], result.answers[id]));
   const total = result.order.length;
   const skipped = result.order.filter(id => !result.answers[id]?.length).length;
@@ -538,7 +556,7 @@ function results(test, result) {
         add(options, node("li", question.options[optionIndex] + (description ? ` — ${description}` : ""),
           { class: key ? "correct" : chosen ? "incorrect" : "" }));
       }
-      add(entry, options);
+      add(entry, bookmark(id), options);
       if (question.note) add(entry, node("p", question.note));
       add(answers, entry);
     });
@@ -562,8 +580,9 @@ function route() {
     return;
   }
   for (const item of document.querySelectorAll(".top-nav a")) item.removeAttribute("aria-current");
+  if (studyRoute(hash)) return;
   const match = hash.match(/^#test\/([^/]+)(\/resume)?$/);
-  const test = catalogEntries.find(({ test }) => test.id === match?.[1])?.test;
+  const test = [...catalogEntries, ...practiceEntries].find(({ test }) => test.id === match?.[1])?.test;
   const draft = test && match[2] ? read(test, "draft") : null;
   if (test && draft) {
     try { history.replaceState(null, "", "#test/" + test.id); } catch { /* local-file restrictions */ }
@@ -571,6 +590,3 @@ function route() {
   } else if (test) overview(test);
   else show(add(node("div"), node("h1", "Тест не найден"), link("К каталогу тестов", "#catalog", "back")));
 }
-
-window.addEventListener("hashchange", route);
-route();
