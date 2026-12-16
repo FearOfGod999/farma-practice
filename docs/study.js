@@ -156,6 +156,115 @@ function directory() {
   show(page);
 }
 
+const gestures = [
+  { key: "first", symbol: "eye", arrow: "arrow-left", label: "Влево", x: -1, y: 0 },
+  { key: "learning", symbol: "brain", arrow: "arrow-down", label: "Вниз", x: 0, y: 1 },
+  { key: "known", symbol: "check", arrow: "arrow-right", label: "Вправо", x: 1, y: 0 }
+];
+
+function swipeGuide(page) {
+  const dialog = node("dialog", "", { class: "swipe-guide", "aria-labelledby": "guide-title" });
+  const illustration = node("div", "", { class: "gesture-demo", "aria-hidden": "true" });
+  const caption = node("div", "", { class: "gesture-caption", "aria-live": "polite" });
+  const steps = node("div", "", { class: "gesture-steps" });
+  const done = button("Далее", () => {
+    if (index === gestures.length - 1) dialog.close();
+    else display(index + 1);
+  });
+  const skip = button("Пропустить", () => dialog.close(), true);
+  let index = 0;
+  let timer;
+  function display(i) {
+    clearTimeout(timer);
+    index = i;
+    const gesture = gestures[i];
+    dialog.dataset.level = gesture.key;
+    const sample = add(node("span", "", { class: "demo-card" }), icon("pill"), "Ментол");
+    illustration.replaceChildren(sample, icon(gesture.arrow));
+    caption.replaceChildren(node("strong", "Свайп " + gesture.label.toLowerCase()), node("span", levels[gesture.key]));
+    for (const [j, item] of [...steps.children].entries()) item.setAttribute("aria-pressed", String(j === i));
+    const last = i === gestures.length - 1;
+    done.textContent = last ? "Понятно" : "Далее";
+    skip.hidden = last;
+    if (!last && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      timer = setTimeout(() => display(i + 1), 2600);
+    }
+  }
+  gestures.forEach((gesture, i) => {
+    const step = button(gesture.label, () => display(i), true);
+    step.prepend(icon(gesture.arrow));
+    add(steps, step);
+  });
+  add(dialog, add(node("div", "", { class: "line" }),
+    node("h2", "Как оценить карточку", { id: "guide-title" }),
+    action("x", "Закрыть подсказку", () => dialog.close())),
+    node("p", "Нажмите, чтобы увидеть группу. Смахните карточку, чтобы поставить оценку и перейти к следующей."),
+    illustration, caption, steps, add(node("div", "", { class: "guide-actions" }), skip, done));
+  dialog.addEventListener("close", () => {
+    clearTimeout(timer);
+    dialog.remove();
+  });
+  const dismiss = () => dialog.close();
+  window.addEventListener("hashchange", dismiss, { once: true });
+  dialog.addEventListener("close", () => window.removeEventListener("hashchange", dismiss));
+  add(page, dialog);
+  dialog.showModal();
+  write(study, "swipeGuide", true);
+  display(0);
+}
+
+function bindSwipes(card, grades, choose) {
+  let drag;
+  let suppressClick = false;
+  const hint = node("span", "", { class: "swipe-hint", "aria-hidden": "true" });
+  add(card, hint);
+  function track(event) {
+    if (!drag || drag.id !== event.pointerId) return;
+    const x = event.clientX - drag.x;
+    const y = event.clientY - drag.y;
+    if (Math.hypot(x, y) > 9) suppressClick = true;
+    if (!suppressClick) return;
+    const horizontal = Math.abs(x) > Math.abs(y);
+    const gesture = horizontal ? gestures[x > 0 ? 2 : 0] : y > 0 ? gestures[1] : null;
+    const length = horizontal ? Math.abs(x) : y;
+    const threshold = Math.min(88, (horizontal ? card.offsetWidth : card.offsetHeight) * .23);
+    drag.choice = length >= threshold ? gesture : null;
+    card.style.transform = "translate(" + x * .76 + "px," + y * .72 + "px) rotate(" + Math.max(-9, Math.min(9, x / 21)) + "deg)";
+    if (gesture && card.dataset.level !== gesture.key) {
+      card.dataset.level = gesture.key;
+      hint.replaceChildren(icon(gesture.arrow), levels[gesture.key]);
+    }
+    hint.style.opacity = gesture ? Math.min(1, length / threshold) : 0;
+    for (const grade of grades.children) grade.classList.toggle("target", grade.dataset.level === drag.choice?.key);
+  }
+  function finish(event) {
+    if (!drag || drag.id !== event.pointerId) return;
+    if (event.type === "pointerup") track(event);
+    const choice = event.type === "pointerup" && drag.choice;
+    drag = null;
+    card.classList.remove("dragging");
+    if (choice) {
+      choose(choice);
+      return;
+    }
+    card.style.transform = "";
+    hint.style.opacity = 0;
+    for (const grade of grades.children) grade.classList.remove("target");
+  }
+  card.addEventListener("pointerdown", event => {
+    if (!event.isPrimary || event.button !== 0 || drag) return;
+    suppressClick = false;
+    drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    card.setPointerCapture(event.pointerId);
+    card.classList.add("dragging");
+  });
+  card.addEventListener("pointermove", track);
+  for (const name of ["pointerup", "pointercancel", "lostpointercapture"]) card.addEventListener(name, finish);
+  card.addEventListener("click", event => {
+    if (suppressClick && event.detail) event.stopImmediatePropagation();
+  }, true);
+}
+
 function cards(index) {
   const page = drugPage("cards");
   const body = node("div", "", { class: "deck" });
@@ -258,15 +367,30 @@ function cards(index) {
       back.setAttribute("aria-hidden", String(!turned));
     });
     const grades = node("div", "", { class: "grades" });
-    for (const [key, symbol] of [["first", "eye"], ["learning", "brain"], ["known", "check"]]) {
-      const grade = button(levels[key], () => {
-        ratings[current] = key;
-        write(study, "ratings", ratings);
-        move(1);
-      }, true);
+    const frame = add(node("div", "", { class: "swipe-frame" }), flip);
+    function choose(gesture) {
+      ratings[current] = gesture.key;
+      write(study, "ratings", ratings);
+      const start = flip.style.transform || "none";
+      move(1);
+      const incoming = stage.querySelector(".swipe-frame");
+      if (!incoming || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      flip.inert = true;
+      flip.classList.add("leaving");
+      flip.dataset.level = gesture.key;
+      incoming.append(flip);
+      const end = "translate(" + gesture.x * 105 + "%," + gesture.y * 105 + "%) rotate(" + gesture.x * 14 + "deg)";
+      const exit = flip.animate([{ transform: start }, { transform: end, opacity: .1 }],
+        { duration: 300, easing: "cubic-bezier(.36,.02,.4,1)", fill: "forwards" });
+      exit.onfinish = () => flip.remove();
+    }
+    bindSwipes(flip, grades, choose);
+    for (const gesture of gestures) {
+      const { key, symbol, arrow } = gesture;
+      const grade = button(levels[key], () => choose(gesture), true);
       grade.dataset.level = key;
       grade.setAttribute("aria-pressed", String(level(current) === key));
-      grade.prepend(icon(symbol));
+      grade.prepend(add(node("span", "", { class: "grade-icons" }), icon(arrow), icon(symbol)));
       add(grades, grade);
     }
     const previous = action("arrow-left", "Предыдущая карточка", () => move(-1));
@@ -274,9 +398,14 @@ function cards(index) {
     previous.disabled = next.disabled = deck.length < 2;
     add(stage, add(node("div", "", { class: "line" }), previous,
       node("strong", (position + 1) + " из " + deck.length, { "aria-live": "polite" }), next, open, shuffle,
-      bookmark(current, status.value === "favorites" ? render : undefined)), flip, grades);
+      bookmark(current, status.value === "favorites" ? render : undefined)), frame, grades);
   }
-  add(page, progress, add(body, stage, sidebar));
+  const help = button("Как пользоваться свайпами", () => swipeGuide(page), true);
+  help.className = "swipe-help";
+  add(page, progress, add(body, stage, sidebar), help);
+  welcomeDone.then(() => {
+    if (page.isConnected && !read(study, "swipeGuide")) swipeGuide(page);
+  });
   show(page);
   render();
   const resize = () => {
@@ -399,6 +528,12 @@ main.addEventListener("click", event => {
 window.addEventListener("hashchange", route);
 const welcome = document.querySelector(".welcome");
 welcome.prepend(pharmacyArt());
-welcome.onclick = () => welcome.remove();
-setTimeout(() => welcome.remove(), 2050);
+const welcomeDone = new Promise(resolve => {
+  function dismiss() {
+    welcome.remove();
+    resolve();
+  }
+  welcome.onclick = dismiss;
+  setTimeout(dismiss, 2050);
+});
 route();

@@ -220,9 +220,13 @@ function catalog(focus = true) {
         node("h3", title), node("p", info.join(" · "), { class: "meta" }));
       const open = link(draft ? "Продолжить" : "Открыть", "#test/" + test.id, "btn");
       open.setAttribute("aria-label", open.textContent + " — " + title);
-      if (test.id === moduleId) add(titleBlock, drugLink());
+      let actions = open;
+      if (test.id === moduleId) {
+        const drugsButton = add(link("", "#drugs", "btn classification-link"), icon("pill"), "Групповая принадлежность препаратов");
+        actions = add(node("div", "", { class: "module-actions" }), open, drugsButton);
+      }
       add(list, add(node("article", "", { class: "test-row" }),
-        add(node("span", "", { class: "kind" }), icon(test.kind === "module" ? "layers" : "book-open"), kinds[test.kind]), titleBlock, open));
+        add(node("span", "", { class: "kind" }), icon(test.kind === "module" ? "layers" : "book-open"), kinds[test.kind]), titleBlock, actions));
     }
     const count = list.childElementCount;
     found.textContent = searchQuery.trim() ? "Найдено: " + count : "";

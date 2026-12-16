@@ -377,3 +377,81 @@ select option { background: var(--paper); }
   .stage .line .square.btn { width: 2.2rem; }
   .study-progress .metric { font-size: .73rem; }
 }
+
+.module-actions, .grade-icons, .gesture-steps, .guide-actions { display: flex; align-items: center; gap: .55rem; }
+.test-row .classification-link { color: #8ce6d6; background: #193438; border-color: #37625f; line-height: 1.25; }
+.test-row .classification-link:hover { background: #204541; border-color: #66b2a7; }
+@media (max-width: 62rem) {
+  .test-row:has(.module-actions) { grid-template-columns: 6.25rem minmax(0, 1fr); }
+  .module-actions { grid-column: 2; }
+}
+@media (max-width: 38rem) {
+  .test-row:has(.module-actions) { grid-template-columns: 1fr; }
+  .module-actions { grid-column: 1; align-items: stretch; }
+  .module-actions .btn { flex: 0 0 auto; }
+  .module-actions .classification-link { flex: 1 1 auto; padding-inline: .5rem; }
+}
+.swipe-frame { position: relative; overflow: clip; border-radius: 1.25rem; isolation: isolate; }
+.swipe-frame:has(:focus-visible) { outline: 3px solid var(--accent); outline-offset: 3px; }
+.swipe-frame .flash {
+  display: block; touch-action: pinch-zoom; user-select: none; -webkit-user-select: none;
+  cursor: grab; transition: transform .32s cubic-bezier(.16,.85,.25,1.15);
+  animation: draw-card .32s var(--ease);
+}
+.swipe-frame .dragging { cursor: grabbing; transition: none; animation: none; }
+.swipe-frame .leaving { position: absolute; inset: 0; z-index: 1; pointer-events: none; animation: none; transition: none; }
+@keyframes draw-card { from { opacity: .35; transform: scale(.955) translateY(8px); } }
+.swipe-hint {
+  position: absolute; top: .65rem; left: 50%; transform: translateX(-50%); opacity: 0;
+  display: flex; gap: .4rem; align-items: center; border-radius: .55rem;
+  padding: .35rem .7rem; background: #101620ee; font-weight: 650; color: var(--state);
+  white-space: nowrap; font-size: .9rem; pointer-events: none;
+}
+.grade-icons { gap: .34rem; }
+.grade-icons .icon:first-child { stroke-width: 2.4; }
+.grades .btn.target { background: color-mix(in srgb, var(--state) 21%, var(--paper)); border-color: var(--state); transform: translateY(-3px); }
+.swipe-help { display: block; margin: .85rem auto 0; border: 0; background: transparent; padding: .5rem; color: var(--muted); font-size: .92rem; text-decoration: underline; text-underline-offset: .22em; }
+.swipe-help:hover { color: var(--ink); }
+.swipe-guide {
+  width: min(25rem, 100% - 2rem); background: var(--paper); color: var(--ink); border: 1px solid #465673;
+  border-radius: 1.3rem; padding: 1.25rem; box-shadow: 0 20px 70px #0006; overscroll-behavior: contain;
+}
+.swipe-guide[open] { animation: rise .3s var(--ease); }
+.swipe-guide::backdrop { background: #070d18b8; backdrop-filter: blur(5px); }
+body:has(.swipe-guide[open]) { overflow: hidden; }
+.swipe-guide h2 { font-size: 1.3rem; letter-spacing: -.025em; }
+.swipe-guide p { color: var(--muted); margin-block: .65rem 1rem; font-size: .94rem; }
+.gesture-demo {
+  position: relative; display: grid; place-items: center; overflow: hidden; height: clamp(7rem, 22dvh, 10.5rem);
+  border-radius: .9rem; background: #101826;
+}
+.demo-card, .gesture-demo::before {
+  grid-area: 1/1; display: grid; justify-items: center; align-content: center; gap: .45rem;
+  width: 43%; height: 57%; border: 1px solid #485b81; border-radius: .78rem;
+}
+.gesture-demo::before { content: ""; background: #212d42; transform: scale(.94) translateY(.7rem); }
+.demo-card { position: relative; background: linear-gradient(135deg,#354869,#22304b); font-weight: 650; animation: demonstrate 2.6s ease-in-out infinite; }
+.demo-card .icon { color: var(--accent); font-size: 1.3rem; }
+.gesture-demo > .icon { position: absolute; width: 1.8rem; height: 1.8rem; color: var(--state); left: 6%; animation: point 2.6s ease-in-out infinite; }
+.swipe-guide[data-level=known] .gesture-demo > .icon { left: auto; right: 6%; }
+.swipe-guide[data-level=learning] .gesture-demo > .icon { left: auto; bottom: 3%; }
+.swipe-guide[data-level=first] { --slide: translateX(-54%) rotate(-10deg); }
+.swipe-guide[data-level=known] { --slide: translateX(54%) rotate(10deg); }
+.swipe-guide[data-level=learning] { --slide: translateY(55%); }
+@keyframes demonstrate {
+  0%, 15% { transform: none; }
+  52%, 67% { transform: var(--slide); border-color: var(--state); }
+  96%, 100% { transform: none; }
+}
+@keyframes point { 0%, 100% { opacity: .65; } 45%, 70% { transform: scale(1.15); opacity: 1; } }
+.gesture-caption { text-align: center; margin-block: .9rem; display: grid; gap: .15rem; }
+.gesture-caption strong { font-size: 1.2rem; color: var(--state); }
+.gesture-steps { gap: .3rem; }
+.gesture-steps .btn { flex: 1; min-height: 2.5rem; padding: .3rem; font-size: .85rem; gap: .2rem; color: var(--muted); }
+.gesture-steps [aria-pressed=true] { border-color: var(--state); color: var(--state); }
+.guide-actions { margin-top: 1.15rem; }
+.guide-actions .btn { flex: 1; }
+.guide-actions [hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .swipe-frame .flash, .swipe-guide[open], .gesture-demo > .icon, .demo-card { animation: none; transition: none; }
+}
