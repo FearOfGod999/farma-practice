@@ -223,7 +223,7 @@ function catalog(focus = true) {
       let actions = open;
       if (test.id === moduleId) {
         const drugsButton = add(link("", "#drugs", "btn classification-link"), icon("pill"), "Групповая принадлежность препаратов");
-        actions = add(node("div", "", { class: "module-actions" }), open, drugsButton);
+        actions = add(node("div", "", { class: "module-actions" }), drugsButton, open);
       }
       add(list, add(node("article", "", { class: "test-row" }),
         add(node("span", "", { class: "kind" }), icon(test.kind === "module" ? "layers" : "book-open"), kinds[test.kind]), titleBlock, actions));

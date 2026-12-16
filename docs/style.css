@@ -383,7 +383,7 @@ select option { background: var(--paper); }
 .test-row .classification-link:hover { background: #204541; border-color: #66b2a7; }
 @media (max-width: 62rem) {
   .test-row:has(.module-actions) { grid-template-columns: 6.25rem minmax(0, 1fr); }
-  .module-actions { grid-column: 2; }
+  .module-actions { grid-column: 2; justify-content: flex-end; }
 }
 @media (max-width: 38rem) {
   .test-row:has(.module-actions) { grid-template-columns: 1fr; }
@@ -407,6 +407,8 @@ select option { background: var(--paper); }
   padding: .35rem .7rem; background: #101620ee; font-weight: 650; color: var(--state);
   white-space: nowrap; font-size: .9rem; pointer-events: none;
 }
+.stage .undo-grade { justify-self: center; min-height: 2.6rem; padding: .42rem .85rem; font-size: .91rem; }
+.stage .undo-grade:disabled { background: transparent; border-color: transparent; color: var(--muted); }
 .grade-icons { gap: .34rem; }
 .grade-icons .icon:first-child { stroke-width: 2.4; }
 .grades .btn.target { background: color-mix(in srgb, var(--state) 21%, var(--paper)); border-color: var(--state); transform: translateY(-3px); }
@@ -454,4 +456,10 @@ body:has(.swipe-guide[open]) { overflow: hidden; }
 .guide-actions [hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .swipe-frame .flash, .swipe-guide[open], .gesture-demo > .icon, .demo-card { animation: none; transition: none; }
+}
+
+@media (min-width: 58rem) {
+  .stage:has(.swipe-frame) { grid-template-columns: minmax(0, 1fr) auto; }
+  .stage:has(.swipe-frame) .undo-grade { grid-area: 1 / 2; }
+  .swipe-frame, .grades { grid-column: 1 / -1; }
 }

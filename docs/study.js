@@ -300,6 +300,7 @@ function cards(index) {
   sidebar.addEventListener("keydown", event => { if (event.key === "Escape") hideList(); });
   const reset = action("rotate-ccw", "Сбросить оценки всех карточек", () => {
     if (!confirm("Сбросить оценки всех препаратов?")) return;
+    write(study, "lastGrade", null);
     for (const name of drugs) delete ratings[name];
     write(study, "ratings", ratings);
     clearFilters();
@@ -309,10 +310,30 @@ function cards(index) {
     group.value = search.value = "";
     render();
   }
+  const undo = button("Отменить последнюю оценку", () => {
+    const last = read(study, "lastGrade");
+    if (!last) return;
+    current = last.name;
+    if (last.previous === "new") delete ratings[current];
+    else ratings[current] = last.previous;
+    write(study, "ratings", ratings);
+    write(study, "lastGrade", null);
+    if (!visible().includes(current)) {
+      status.value = "all";
+      group.value = search.value = "";
+    }
+    render(last.turned);
+    stage.querySelector(".flash")?.focus({ preventScroll: true });
+  }, true);
+  undo.prepend(icon("undo"));
+  undo.classList.add("undo-grade");
   const title = node("h2");
   add(sidebar, add(node("div", "", { class: "line" }), title, reset, close), search, status, group, list);
   for (const field of [search, status, group]) field.addEventListener("input", () => render());
-  function render() {
+  function render(turned = false) {
+    const last = read(study, "lastGrade");
+    undo.disabled = !last;
+    undo.title = last ? "Вернуть карточку · " + last.name : "Пока нет оценок для отмены";
     const deck = visible();
     if (!deck.includes(current)) current = deck[0];
     const position = deck.indexOf(current);
@@ -339,7 +360,7 @@ function cards(index) {
     stage.replaceChildren();
     if (!deck.length) {
       const clear = button("Показать все", clearFilters, true);
-      add(stage, node("h2", "В этой выборке карточек нет"), clear, open);
+      add(stage, node("h2", "В этой выборке карточек нет"), undo, clear, open);
       add(list, button("Сбросить фильтры", clearFilters, true));
       return;
     }
@@ -357,18 +378,22 @@ function cards(index) {
     const back = add(node("span", "", { class: "face reverse" }), node("small", "Групповая принадлежность"));
     for (const category of drugGroups.get(current)) add(back, node("strong", groupLabel(current, category)));
     const flip = node("button", "", { class: "flash", type: "button", "aria-pressed": "false" });
-    back.setAttribute("aria-hidden", "true");
+    function setSide(reverse) {
+      flip.classList.toggle("turned", reverse);
+      flip.setAttribute("aria-pressed", String(reverse));
+      front.setAttribute("aria-hidden", String(reverse));
+      back.setAttribute("aria-hidden", String(!reverse));
+    }
+    setSide(turned);
     add(flip, add(node("span", "", { class: "flip-inner" }), front, back),
       add(node("span", "", { class: "flip-hint" }), icon("repeat"), "Перевернуть"));
-    flip.addEventListener("click", () => {
-      const turned = flip.classList.toggle("turned");
-      flip.setAttribute("aria-pressed", String(turned));
-      front.setAttribute("aria-hidden", String(turned));
-      back.setAttribute("aria-hidden", String(!turned));
-    });
+    flip.addEventListener("click", () => setSide(!flip.classList.contains("turned")));
     const grades = node("div", "", { class: "grades" });
     const frame = add(node("div", "", { class: "swipe-frame" }), flip);
     function choose(gesture) {
+      write(study, "lastGrade", {
+        name: current, previous: level(current), turned: flip.classList.contains("turned")
+      });
       ratings[current] = gesture.key;
       write(study, "ratings", ratings);
       const start = flip.style.transform || "none";
@@ -398,7 +423,7 @@ function cards(index) {
     previous.disabled = next.disabled = deck.length < 2;
     add(stage, add(node("div", "", { class: "line" }), previous,
       node("strong", (position + 1) + " из " + deck.length, { "aria-live": "polite" }), next, open, shuffle,
-      bookmark(current, status.value === "favorites" ? render : undefined)), frame, grades);
+      bookmark(current, status.value === "favorites" ? render : undefined)), frame, grades, undo);
   }
   const help = button("Как пользоваться свайпами", () => swipeGuide(page), true);
   help.className = "swipe-help";
