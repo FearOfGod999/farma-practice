@@ -123,7 +123,7 @@ const sessions = new Map();
 const storagePrefix = "farma-practice." + (bank?.version ?? "") + ".";
 
 function read(test, type) {
-  const key = storagePrefix + test.id + "." + type;
+  const key = storagePrefix + (test.storageId ?? test.id) + "." + type;
   if (sessions.has(key)) return sessions.get(key);
   try {
     const value = JSON.parse(localStorage.getItem(key));
@@ -135,7 +135,7 @@ function read(test, type) {
 }
 
 function write(test, type, value) {
-  const key = storagePrefix + test.id + "." + type;
+  const key = storagePrefix + (test.storageId ?? test.id) + "." + type;
   if (type === "draft" && value) value.updatedAt = Date.now();
   sessions.set(key, value);
   try {

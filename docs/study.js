@@ -7,9 +7,25 @@ const savedTest = { id: "bookmarks", title: "Избранные вопросы",
 const practiceEntries = [groupTest, savedTest].map(test => ({ test, title: test.title }));
 Object.assign(bank.questions, practiceQuestions);
 
+// Removing groups changes the generated distractors and their answer indices.
+// Keep old attempts separate and carry over bookmarks-only tests without drug questions.
+for (const { test } of practiceEntries) {
+  test.storageId = test.id + ".v2";
+  if (test !== savedTest) continue;
+  for (const type of ["draft", "result"]) {
+    const previous = read({ id: test.id }, type);
+    if (previous && !previous.order.some(id => id.startsWith("class-")) && !read(test, type)) {
+      write(test, type, previous);
+      write({ id: test.id }, type, null);
+    }
+  }
+}
+
 const study = { id: "study" };
 const ratings = read(study, "ratings") ?? {};
-const savedDrugs = new Set(read(study, "drugs") ?? []);
+const savedDrugs = new Set((read(study, "drugs") ?? []).filter(name => drugGroups.has(name)));
+const lastGrade = read(study, "lastGrade");
+if (lastGrade && !drugGroups.has(lastGrade.name)) write(study, "lastGrade", null);
 const savedQuestions = new Set((read(study, "questions") ?? []).filter(id => bank.questions[id]));
 savedTest.questions = [...savedQuestions];
 const levels = { new: "Не изучал", first: "Вижу впервые", learning: "Знаком, но не выучил", known: "Знаю" };
